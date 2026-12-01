@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Reunite - Premium digital lost & found system. Report lost items, browse found logs, and automatically match items with our smart suggestion engine.">
+    <title>Reunite // Smart Lost & Found System</title>
+    <!-- CSS Dependencies -->
+    <link rel="stylesheet" href="style.css">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- Header Navigation -->
+    <header>
+        <nav class="nav-container" aria-label="Main Navigation">
+            <a href="#" class="logo" id="nav-logo-btn" aria-label="Reunite Home">
+                <i class="fa-solid fa-circle-nodes"></i>
+                <span>REUNITE</span>
+            </a>
+            
+            <ul class="nav-links">
+                <li>
+                    <button class="nav-btn active" id="tab-btn-dashboard" data-tab="dashboard" aria-label="Go to Dashboard">
+                        <i class="fa-solid fa-chart-pie"></i> Dashboard
+                    </button>
+                </li>
+                <li>
+                    <button class="nav-btn" id="tab-btn-listings" data-tab="listings" aria-label="Browse All Listings">
+                        <i class="fa-solid fa-list-ul"></i> Listings
+                    </button>
+                </li>
+                <li id="nav-admin-link" style="display: none;">
+                    <button class="nav-btn" id="tab-btn-admin" data-tab="admin" aria-label="Go to Admin Console">
+                        <i class="fa-solid fa-user-shield"></i> Admin
+                    </button>
+                </li>
+            </ul>
+
+            <div class="nav-right">
+                <!-- WebSocket connection status -->
+                <div class="network-badge" id="reunite-network-badge" style="display: flex; align-items: center; gap: 0.35rem; font-family: var(--font-sans); font-size: 0.65rem; color: var(--text-muted); background: rgba(255,255,255,0.02); border: 1px solid var(--glass-border); padding: 0.25rem 0.5rem; border-radius: 4px; margin-right: 0.5rem;">
+                    <span class="badge-dot" style="width: 6px; height: 6px; border-radius: 50%; background: #94a3b8; display: inline-block;"></span>
+                    <span class="badge-text">Offline</span>
+                </div>
+
+                <!-- Live Email Mock Alerts Panel Toggle -->
+                <button class="notification-bell" id="btn-emails-toggle" aria-expanded="false" aria-label="Open Mock Email Simulator Panel" style="margin-right: 0.25rem;">
+                    <i class="fa-solid fa-envelope"></i>
+                    <span class="notification-badge" id="email-badge" style="background: var(--accent-blue);"></span>
+                </button>
+
+                <!-- Notifications Bell -->
+                <button class="notification-bell" id="btn-notifications-toggle" aria-expanded="false" aria-label="Open Notifications Panel">
+                    <i class="fa-solid fa-bell"></i>
+                    <span class="notification-badge" id="noti-badge"></span>
+                </button>
+                
+                <!-- User Profile / Login -->
+                <div class="user-profile-badge" id="user-profile-badge" style="display:none; align-items: center; gap: 0.4rem; cursor: pointer; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.03); padding: 0.4rem 0.8rem; border-radius: 8px; font-size: 0.8rem; margin-right: 0.5rem;" onclick="app.logoutUser()">
+                    <i class="fa-solid fa-circle-user" style="color: var(--accent-blue);"></i>
+                    <span id="user-display-name">Guest</span>
+                </div>
+                <button class="btn btn-secondary" id="btn-login-trigger" onclick="app.openLoginModal()" style="font-size: 0.75rem; padding: 0.4rem 0.8rem; border-radius: 8px; margin-right: 0.5rem; background: rgba(255,255,255,0.02); border-color: var(--glass-border);">Login</button>
+                
+                <!-- Report Button -->
+                <button class="report-trigger-btn" id="btn-report-now" aria-label="Report a Lost or Found Item">
+                    <i class="fa-solid fa-plus"></i> Report Item
+                </button>
+            </div>
+        </nav>
+
+        <!-- Dropdown Notifications Panel -->
+        <div class="notification-panel glass-panel" id="dropdown-notifications" aria-hidden="true">
+            <div class="noti-header">
+                <h3>Notifications</h3>
+                <span class="text-link" id="btn-clear-notifications">Mark all read</span>
+            </div>
+            <div class="noti-list" id="notifications-list-container">
+                <!-- Notifications populated by JS -->
+            </div>
+        </div>
+
+        <!-- Dropdown Mock Email Simulator Panel -->
+        <div class="notification-panel glass-panel" id="dropdown-emails" aria-hidden="true" style="right: 80px; width: 380px;">
+            <div class="noti-header">
+                <h3><i class="fa-solid fa-envelope"></i> Live Email Simulator</h3>
+                <span style="font-size: 0.7rem; color: var(--text-muted);">Real-time Mail Alerts</span>
+            </div>
+            <div class="noti-list" id="emails-list-container" style="max-height: 350px; overflow-y: auto;">
+                <!-- Email items populated by JS -->
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="main-wrapper">
+        
+        <!-- DASHBOARD VIEW -->
+        <section class="app-view active" id="view-dashboard" aria-label="Dashboard Statistics and Activity">
+            <!-- Hero Banner -->
+            <div class="hero-section">
+                <div class="hero-content">
+                    <span class="hero-tagline">Reunite lost & found v3.0</span>
+                    <h1 class="hero-title">Recover What's <span>Yours</span>.<br>Return What's <span>Found</span>.</h1>
+                    <p class="hero-desc">Reunite is a futuristic lost and found network. Report missing items, catalog found belongings, and let our matchmaking algorithm reconnect owners with their assets.</p>
+                    <div class="hero-actions">
+                        <button class="btn btn-primary" id="hero-btn-lost" onclick="app.openReportModal('Lost')">
+                            <i class="fa-solid fa-circle-question"></i> I Lost Something
+                        </button>
+                        <button class="btn btn-secondary" id="hero-btn-found" onclick="app.openReportModal('Found')">
+                            <i class="fa-solid fa-hand-holding-hand"></i> I Found Something
+                        </button>
+                    </div>
+                </div>
+                <div class="hero-graphic">
+                    <div class="graphic-container">
+                        <i class="fa-solid fa-cube"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats Bar -->
+            <div class="stats-grid">
+                <div class="glass-panel stat-card lost">
+                    <div class="stat-icon"><i class="fa-solid fa-magnifying-glass"></i></div>
+                    <div class="stat-val" id="stat-count-lost">0</div>
+                    <div class="stat-lbl">Active Lost Claims</div>
+                </div>
+                <div class="glass-panel stat-card found">
+                    <div class="stat-icon"><i class="fa-solid fa-box-open"></i></div>
+                    <div class="stat-val" id="stat-count-found">0</div>
+                    <div class="stat-lbl">Cataloged Found Items</div>
+                </div>
+                <div class="glass-panel stat-card claimed">
+                    <div class="stat-icon"><i class="fa-solid fa-house-chimney-user"></i></div>
+                    <div class="stat-val" id="stat-count-claimed">0</div>
+                    <div class="stat-lbl">Reunited Belongings</div>
+                </div>
+                <div class="glass-panel stat-card ratio">
+                    <div class="stat-icon"><i class="fa-solid fa-heart-circle-check"></i></div>
+                    <div class="stat-val" id="stat-count-ratio">0%</div>
+                    <div class="stat-lbl">Success Rate</div>
+                </div>
+            </div>
+
+            <!-- SVG Analytics Charts Section -->
+            <div class="analytics-charts-grid" style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; margin-top: 1.5rem;">
+                <div class="glass-panel chart-card" style="padding: 1.5rem;">
+                    <div class="panel-header" style="margin-bottom: 1rem;">
+                        <h2 class="panel-title" style="font-size: 1.1rem;"><i class="fa-solid fa-chart-line"></i> Item Reports Timeline (Last 6 Days)</h2>
+                        <div style="font-size: 0.75rem; color: var(--text-muted); display: flex; gap: 1rem;">
+                            <span style="display: flex; align-items: center; gap: 0.25rem;"><span style="width: 8px; height: 8px; background: var(--color-lost); border-radius: 50%;"></span> Lost</span>
+                            <span style="display: flex; align-items: center; gap: 0.25rem;"><span style="width: 8px; height: 8px; background: var(--color-found); border-radius: 50%;"></span> Found</span>
+                        </div>
+                    </div>
+                    <div class="chart-container" style="height: 180px; position: relative;">
+                        <!-- SVG Line/Bar Chart -->
+                        <svg id="timeline-svg" viewBox="0 0 500 180" width="100%" height="100%" style="overflow: visible;"></svg>
+                    </div>
+                </div>
+                
+                <div class="glass-panel chart-card" style="padding: 1.5rem;">
+                    <div class="panel-header" style="margin-bottom: 1rem;">
+                        <h2 class="panel-title" style="font-size: 1.1rem;"><i class="fa-solid fa-chart-pie"></i> Categories</h2>
+                    </div>
+                    <div class="chart-container" style="height: 180px; display: flex; align-items: center; justify-content: center; position: relative;">
+                        <!-- SVG Pie Chart -->
+                        <svg id="categories-svg" viewBox="0 0 160 160" width="100%" height="100%" style="overflow: visible;"></svg>
+                        <div id="chart-pie-tooltip" style="position: absolute; display: none; background: rgba(10, 12, 16, 0.95); border: 1px solid var(--accent-blue); color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; pointer-events: none; font-family: var(--font-sans); z-index: 10;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Split Feed -->
+            <div class="dashboard-layout">
+                <!-- Left: Recent Activity Feed -->
+                <div class="glass-panel">
+                    <div class="panel-header">
+                        <h2 class="panel-title"><i class="fa-solid fa-clock-rotate-left"></i> Recent Submissions</h2>
+                        <span class="text-link" id="btn-view-all-dashboard" onclick="app.switchTab('listings')">View All</span>
+                    </div>
+                    <div class="activity-list" id="recent-activity-container">
+                        <!-- Loaded via JS -->
+                    </div>
+                </div>
+
+                <!-- Right: Smart Match Suggestion Feed -->
+                <div class="glass-panel">
+                    <div class="panel-header">
+                        <h2 class="panel-title"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Smart Matches</h2>
+                        <span class="badge badge-found" id="matches-indicator-badge">0 Matches</span>
+                    </div>
+                    <div class="match-list" id="matches-list-container">
+                        <!-- Matches loaded dynamically via JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- LISTINGS VIEW -->
+        <section class="app-view" id="view-listings" aria-label="Browse cataloged items">
+            <div class="listings-layout">
+                <!-- Filter Sidebar -->
+                <aside class="glass-panel filter-sidebar" aria-label="Listings filter panel">
+                    <div class="panel-header">
+                        <h2 class="panel-title" style="font-size: 1.15rem;"><i class="fa-solid fa-sliders"></i> Filters</h2>
+                        <span class="text-link" id="btn-reset-filters" style="font-size: 0.8rem;">Reset</span>
+                    </div>
+
+                    <!-- Category Filter -->
+                    <div class="filter-group">
+                        <label for="filter-category">Category</label>
+                        <select class="glass-select" id="filter-category">
+                            <option value="all">All Categories</option>
+                            <option value="electronics">Electronics</option>
+                            <option value="wallets">Wallets & Bags</option>
+                            <option value="keys">Keys</option>
+                            <option value="documents">Documents & ID</option>
+                            <option value="clothing">Clothing & Accessories</option>
+                            <option value="pets">Pets</option>
+                            <option value="others">Others</option>
+                        </select>
+                    </div>
+
+                    <!-- Status Filter -->
+                    <div class="filter-group">
+                        <label>Status</label>
+                        <div class="radio-group">
+                            <label class="radio-label">
+                                <input type="radio" name="filter-status" value="all" checked id="status-radio-all">
+                                All Items
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" name="filter-status" value="lost" id="status-radio-lost">
+                                Lost Items
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" name="filter-status" value="found" id="status-radio-found">
+                                Found Items
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" name="filter-status" value="claimed" id="status-radio-claimed">
+                                Reunited (Claimed)
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Location Filter -->
+                    <div class="filter-group">
+                        <label for="filter-location">Location Keywords</label>
+                        <input type="text" class="glass-input" id="filter-location" placeholder="e.g., Library, Metro">
+                    </div>
+                </aside>
+
+                <!-- Search & Listing Feed -->
+                <div class="listings-feed-container">
+                    <div class="explorer-search-bar">
+                        <div class="search-input-wrapper">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" class="glass-input" id="search-listings-input" placeholder="Search by name, description, tags...">
+                        </div>
+                        <select class="glass-select" id="sort-listings" style="width: 180px;">
+                            <option value="newest">Newest First</option>
+                            <option value="oldest">Oldest First</option>
+                            <option value="alphabetical">Alphabetical</option>
+                        </select>
+                    </div>
+
+                    <!-- Grid Feed -->
+                    <div class="cards-grid" id="listings-cards-container">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ADMIN VIEW -->
+        <section class="app-view" id="view-admin" aria-label="Admin Claims Portal">
+            <div class="glass-panel">
+                <div class="panel-header" style="margin-bottom: 1rem;">
+                    <h2 class="panel-title"><i class="fa-solid fa-user-shield"></i> Claims Approval Dashboard</h2>
+                </div>
+                <p style="color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.9rem;">
+                    Review submitted claims, verify owner authenticity notes, and mark reunions as Approved or Rejected.
+                </p>
+                <div style="overflow-x: auto;">
+                    <table class="glass-table">
+                        <thead>
+                            <tr>
+                                <th>Claim ID</th>
+                                <th>Item Name</th>
+                                <th>Claimer</th>
+                                <th>Verification Details</th>
+                                <th>Submitted Date</th>
+                                <th>Status</th>
+                                <th style="text-align: right;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-claims-tbody">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- REPORT MODAL -->
+    <div class="modal-overlay" id="modal-report-item" aria-hidden="true" role="dialog">
+        <div class="modal-content">
+            <button class="modal-close" id="modal-report-close" aria-label="Close Report Modal"><i class="fa-solid fa-xmark"></i></button>
+            <div class="modal-header">
+                <h2 class="modal-title" id="report-modal-header-title">Report an Item</h2>
+            </div>
+            
+            <form id="form-report-item">
+                <div class="form-grid">
+                    <!-- Lost or Found -->
+                    <div class="form-group-full">
+                        <label class="form-label">Report Type</label>
+                        <div class="radio-group" style="flex-direction: row; gap: 2rem;">
+                            <label class="radio-label">
+                                <input type="radio" name="report-status" value="Lost" checked id="report-status-lost">
+                                <span style="color: var(--color-lost); font-weight: 600;"><i class="fa-solid fa-circle-question"></i> Lost Item</span>
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" name="report-status" value="Found" id="report-status-found">
+                                <span style="color: var(--color-found); font-weight: 600;"><i class="fa-solid fa-hand-holding-hand"></i> Found Item</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Item Name -->
+                    <div class="form-group-full">
+                        <label class="form-label" for="input-item-name">Item Name</label>
+                        <input type="text" class="glass-input" id="input-item-name" placeholder="e.g. Leather Wallet, Golden Retriever" required autocomplete="off">
+                    </div>
+
+                    <!-- Category -->
+                    <div>
+                        <label class="form-label" for="input-category">Category</label>
+                        <select class="glass-select" id="input-category" required>
+                            <option value="" disabled selected>Select Category</option>
+                            <option value="electronics">Electronics</option>
+                            <option value="wallets">Wallets & Bags</option>
+                            <option value="keys">Keys</option>
+                            <option value="documents">Documents & ID</option>
+                            <option value="clothing">Clothing & Accessories</option>
+                            <option value="pets">Pets</option>
+                            <option value="others">Others</option>
+                        </select>
+                    </div>
+
+                    <!-- Date Lost/Found -->
+                    <div>
+                        <label class="form-label" id="label-date-field" for="input-date">Date Lost</label>
+                        <input type="date" class="glass-input" id="input-date" required>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="form-group-full">
+                        <label class="form-label" for="input-description">Detailed Description</label>
+                        <textarea class="glass-textarea" id="input-description" rows="3" placeholder="Provide distinct characteristics like color, brand, scratches, contents inside, size..." required></textarea>
+                    </div>
+
+                    <!-- Location Lost/Found -->
+                    <div class="form-group-full">
+                        <label class="form-label" id="label-location-field" for="input-location">Location Lost</label>
+                        <input type="text" class="glass-input" id="input-location" placeholder="Select location on the map below" required readonly>
+                    </div>
+
+                    <!-- Interactive Map Selection -->
+                    <div class="form-group-full">
+                        <label class="form-label">Interactive Map Location (Click a location pin / Circular glows represent loss density hotspots)</label>
+                        <div class="map-canvas-wrapper" style="background:#020408; padding: 0.5rem; border-radius: 8px; border: 1px solid var(--glass-border);">
+                            <canvas id="report-map-canvas" width="440" height="150" style="background:#020408; cursor:pointer; width:100%; border-radius:6px; display:block;"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Contact Details -->
+                    <div>
+                        <label class="form-label" for="input-contact-name">Your Name</label>
+                        <input type="text" class="glass-input" id="input-contact-name" placeholder="John Doe" required autocomplete="name">
+                    </div>
+                    <div>
+                        <label class="form-label" for="input-contact-info">Contact Email / Phone</label>
+                        <input type="text" class="glass-input" id="input-contact-info" placeholder="john.doe@example.com" required autocomplete="email">
+                    </div>
+
+                    <!-- Tags -->
+                    <div class="form-group-full">
+                        <label class="form-label" for="input-tags">Search Tags / Keywords (comma separated)</label>
+                        <input type="text" class="glass-input" id="input-tags" placeholder="e.g. black, leather, keychain, puppy">
+                        <div class="tag-recommendations" id="tag-recommendations-container" style="margin-top: 0.5rem; display:flex; gap:0.4rem; flex-wrap:wrap;"></div>
+                    </div>
+
+                    <!-- Visual Select (Image Picker) -->
+                    <div class="form-group-full">
+                        <label class="form-label">Simulate Visual Image</label>
+                        <div class="simulated-image-picker" id="report-image-picker">
+                            <div class="image-option selected" data-image-category="default">
+                                <i class="fa-solid fa-image" style="font-size: 1.5rem; color: var(--text-muted);"></i>
+                            </div>
+                            <div class="image-option" data-image-category="electronics">
+                                <img src="https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=150&auto=format&fit=crop&q=60" alt="Electronics Thumbnail">
+                            </div>
+                            <div class="image-option" data-image-category="wallets">
+                                <img src="https://images.unsplash.com/photo-1627124718515-e219b67f8f2e?w=150&auto=format&fit=crop&q=60" alt="Wallet Thumbnail">
+                            </div>
+                            <div class="image-option" data-image-category="keys">
+                                <img src="https://images.unsplash.com/photo-1582139329536-e7284fece509?w=150&auto=format&fit=crop&q=60" alt="Keys Thumbnail">
+                            </div>
+                            <div class="image-option" data-image-category="pets">
+                                <img src="https://images.unsplash.com/photo-1543466835-00a7907e9de1?w=150&auto=format&fit=crop&q=60" alt="Dog Thumbnail">
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" id="btn-report-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-report-submit">Submit Report</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ITEM DETAIL MODAL -->
+    <div class="modal-overlay" id="modal-item-detail" aria-hidden="true" role="dialog">
+        <div class="modal-content" style="max-width: 800px;">
+            <button class="modal-close" id="modal-detail-close" aria-label="Close Details Modal"><i class="fa-solid fa-xmark"></i></button>
+            
+            <div class="detail-layout">
+                <!-- Image view -->
+                <div class="detail-img-box" id="detail-img-container">
+                    <!-- Injected by JS -->
+                </div>
+
+                <!-- Info detail -->
+                <div class="detail-info">
+                    <div class="detail-badge-row">
+                        <span class="badge" id="detail-status-badge">Lost</span>
+                        <span class="badge badge-claimed" id="detail-category-badge">Category</span>
+                    </div>
+
+                    <h2 class="detail-title" id="detail-title">Item Name</h2>
+                    <p class="detail-desc" id="detail-desc">Item detailed description goes here...</p>
+
+                    <div class="detail-meta-grid">
+                        <div class="meta-box">
+                            <span>Date Reported</span>
+                            <p id="detail-date">June 20, 2026</p>
+                        </div>
+                        <div class="meta-box">
+                            <span>Location</span>
+                            <p id="detail-location">Library 2nd Floor</p>
+                        </div>
+                        <div class="meta-box">
+                            <span>Contact Reporter</span>
+                            <p id="detail-contact-name">Jane Doe</p>
+                        </div>
+                        <div class="meta-box">
+                            <span>Contact details</span>
+                            <p id="detail-contact-info">jane@mail.com</p>
+                        </div>
+                    </div>
+
+                    <!-- Map view for detailed location -->
+                    <div class="detail-map-section" id="detail-map-section" style="margin-bottom: 1.5rem; display:none;">
+                        <label class="form-label" style="margin-bottom: 0.5rem; display:block;"><i class="fa-solid fa-map-location-dot"></i> Item Map Location</label>
+                        <div style="background:#020408; padding: 0.5rem; border-radius: 8px; border:1px solid var(--glass-border);">
+                            <canvas id="detail-map-canvas" width="440" height="120" style="background:#020408; width:100%; border-radius:6px; display:block;"></canvas>
+                        </div>
+                    </div>
+
+                    <div id="detail-matchmaking-hint" style="margin-bottom: 1.5rem; display: none;">
+                        <!-- AI hint box for matches -->
+                    </div>
+
+                    <div class="form-actions" id="detail-actions-panel" style="margin-top: auto; padding: 0;">
+                        <!-- Dynamic Button based on status (Claim item / Reunited) -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CLAIM WIZARD MODAL -->
+    <div class="modal-overlay" id="modal-claim-item" aria-hidden="true" role="dialog">
+        <div class="modal-content" style="max-width: 500px;">
+            <button class="modal-close" id="modal-claim-close" aria-label="Close Claim Modal"><i class="fa-solid fa-xmark"></i></button>
+            <div class="modal-header">
+                <h2 class="modal-title">Verification Claim</h2>
+            </div>
+            
+            <div class="claim-wizard">
+                <div class="verification-step">
+                    <p style="font-size: 0.95rem; margin-bottom: 1rem; color: var(--text-secondary);">
+                        To secure owners' assets, please describe unique features or details of this item that were <strong>not</strong> mentioned in the listing (e.g. keychains, wallpaper, brand names, contents).
+                    </p>
+                    <label class="form-label" for="input-claim-verification">Proof of Ownership / Identifiers</label>
+                    <textarea class="glass-textarea" id="input-claim-verification" rows="4" placeholder="Enter proof detail..." required></textarea>
+                </div>
+
+                <div class="form-actions" style="margin-top: 1rem;">
+                    <button class="btn btn-secondary" id="btn-claim-cancel">Cancel Claim</button>
+                    <button class="btn btn-primary" id="btn-claim-submit">Submit Claim</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGIN/REGISTER MODAL -->
+    <div class="modal-overlay" id="modal-login" aria-hidden="true" role="dialog">
+        <div class="modal-content" style="max-width: 400px;">
+            <button class="modal-close" onclick="app.closeModal('modal-login')" aria-label="Close Login Modal"><i class="fa-solid fa-xmark"></i></button>
+            <div class="modal-header">
+                <h2 class="modal-title">Sign In / Register</h2>
+            </div>
+            <form id="form-login" onsubmit="app.handleLoginSubmit(event)">
+                <div class="form-grid" style="grid-template-columns: 1fr;">
+                    <div class="form-group-full">
+                        <label class="form-label" for="login-username">Username</label>
+                        <input type="text" class="glass-input" id="login-username" placeholder="e.g. tamil, sarah, david, admin" required autocomplete="username">
+                    </div>
+                    <div class="form-group-full">
+                        <label class="form-label" for="login-fullname">Full Name (for registration)</label>
+                        <input type="text" class="glass-input" id="login-fullname" placeholder="e.g. Tamil Selvan">
+                    </div>
+                    <div class="form-group-full">
+                        <label class="form-label" for="login-email">Email (for registration)</label>
+                        <input type="email" class="glass-input" id="login-email" placeholder="e.g. tamil.s@domain.com">
+                    </div>
+                </div>
+                <div class="form-actions" style="margin-top: 1.5rem;">
+                    <button type="button" class="btn btn-secondary" onclick="app.closeModal('modal-login')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Login / Signup</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div class="toast-container" id="toast-container-element" aria-live="polite"></div>
+
+    <!-- JS Core Application -->
+    <script src="app.js"></script>
+</body>
+</html>
